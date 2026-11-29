@@ -105,11 +105,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import java.awt.FileDialog
-import java.awt.Frame
-import java.awt.GraphicsEnvironment
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.FileKitPickerException
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.openFilePicker
+import io.github.vinceglb.filekit.path
 import java.io.ByteArrayInputStream
-import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
@@ -323,18 +325,30 @@ fun AuxioApp(
 
     fun importPlaylist() {
         playlistMenu = false
-        val source = choosePlaylistFile() ?: return
-        if (Playlists.isAlreadyLoaded(source, playlists)) {
-            reloadPlaylists()
-            notify("${source.fileName} is already in your library")
-            return
-        }
-        val imported = Playlists.importFrom(source)
-        if (imported == null) {
-            notify("Could not import ${source.fileName}", error = true)
-        } else {
-            notify("Imported ${imported.fileName}")
-            reloadPlaylists()
+        scope.launch {
+            val picked =
+                try {
+                    FileKit.openFilePicker(
+                        type = FileKitType.File("m3u", "m3u8"),
+                        dialogSettings = FileKitDialogSettings(title = "Import playlist"),
+                    )
+                } catch (error: FileKitPickerException) {
+                    notify("Could not open the file picker", error = true)
+                    return@launch
+                } ?: return@launch
+            val source = Path.of(picked.path)
+            if (Playlists.isAlreadyLoaded(source, playlists)) {
+                reloadPlaylists()
+                notify("${source.fileName} is already in your library")
+                return@launch
+            }
+            val imported = Playlists.importFrom(source)
+            if (imported == null) {
+                notify("Could not import ${source.fileName}", error = true)
+            } else {
+                notify("Imported ${imported.fileName}")
+                reloadPlaylists()
+            }
         }
     }
 
@@ -1546,74 +1560,6 @@ private fun MenuEntry(text: String, onClick: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
-
-/**
- * Native file picker for an `.m3u`/`.m3u8` file; null when cancelled or off a desktop.
- *
- * The GTK/Qt portals are tried first so the dialog is the one the desktop actually uses; AWT's
- * FileDialog is the fallback when neither tool is installed.
- */
-private fun choosePlaylistFile(): Path? {
-    val zenity = findCommand("zenity")
-    val kdialog = if (zenity == null) findCommand("kdialog") else null
-    val native =
-        when {
-            zenity != null ->
-                listOf(
-                    zenity,
-                    "--file-selection",
-                    "--title=Import playlist",
-                    "--file-filter=Playlist files | *.m3u *.m3u8",
-                )
-            kdialog != null ->
-                listOf(
-                    kdialog,
-                    "--title",
-                    "Import playlist",
-                    "--getopenfilename",
-                    System.getProperty("user.home") ?: ".",
-                    "*.m3u *.m3u8",
-                )
-            else -> null
-        }
-    if (native != null) return runNativePicker(native)
-
-    if (GraphicsEnvironment.isHeadless()) return null
-
-    val dialog = FileDialog(null as Frame?, "Import playlist", FileDialog.LOAD)
-    dialog.setFilenameFilter { _, fileName ->
-        fileName.endsWith(".m3u", ignoreCase = true) ||
-            fileName.endsWith(".m3u8", ignoreCase = true)
-    }
-    dialog.isVisible = true
-
-    val directory = dialog.directory ?: return null
-    val file = dialog.file ?: return null
-    return Path.of(directory, file)
-}
-
-/** Full path to [name] on PATH, if the desktop has it. */
-private fun findCommand(name: String): String? =
-    System.getenv("PATH")
-        .orEmpty()
-        .split(java.io.File.pathSeparator)
-        .asSequence()
-        .mapNotNull { directory -> runCatching { Path.of(directory, name) }.getOrNull() }
-        .firstOrNull { Files.isExecutable(it) }
-        ?.toString()
-
-/** Runs a portal picker and returns the chosen file; null on cancel or failure. */
-private fun runNativePicker(command: List<String>): Path? =
-    runCatching {
-            val process = ProcessBuilder(command).start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-            if (process.waitFor() == 0 && output.isNotEmpty()) {
-                Path.of(output.lineSequence().first().trim())
-            } else {
-                null
-            }
-        }
-        .getOrNull()
 
 @Composable
 private fun SettingsPage(

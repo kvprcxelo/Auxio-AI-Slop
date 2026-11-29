@@ -29,6 +29,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 
+    // Native desktop file picker for playlist import. On Linux this goes through the XDG
+    // Desktop Portal, with an AWT fallback when no portal is available.
+    implementation("io.github.vinceglb:filekit-dialogs:0.17.1")
+
     // libmpv is called through JNA rather than a hand-written JNI shim: same C API,
     // no extra native build step to keep in sync with the JDK.
     implementation("net.java.dev.jna:jna:5.19.1")
@@ -48,6 +52,11 @@ compose.desktop {
             packageVersion = "0.12.5"
             description = "A simple, rational music player"
             vendor = "Auxio-AI-Slop"
+
+            linux {
+                // FileKit's XDG portal picker needs JAAS in the packaged runtime.
+                modules("jdk.security.auth")
+            }
         }
     }
 }

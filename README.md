@@ -20,7 +20,8 @@ releases here build. Expect rough edges, and please report them.
 - Artist pages with a seeded collage of their album covers, plus their albums and songs.
 - Cover art from embedded pictures or `cover.jpg`/`folder.jpg` and similar files next to a track.
 - Playlists from `.m3u`/`.m3u8` files next to your music or in `~/auxio/playlists`, with create,
-  import, delete, add/remove songs, drag-to-reorder, and undo for removals.
+  import through a native file picker, delete, add/remove songs, drag-to-reorder, and undo for
+  removals.
 - A sort control for songs and albums by name or release date, and by name for the other lists.
   Dragging songs in a sorted playlist writes the visible order back to the playlist file.
 - Material 3 UI with a plain, non-animated seek bar that always matches the last polled
@@ -43,8 +44,6 @@ build.
 - **cmake** and **ninja** to build the small JNI tag reader against taglib.
 - **taglib 2.x**, built from the `musikr` submodule by the packaging script.
 - Optional: **matugen** on your `PATH` for wallpaper-based theming.
-- Optional: **zenity** or **kdialog** for the playlist import file picker; AWT is used as a
-  fallback.
 - Optional for packaging: **appimagetool**; the build script downloads it if it is missing.
 
 The AppImage bundles the JVM but **not** libmpv, so the target machine still needs libmpv
@@ -240,6 +239,9 @@ They need the Android SDK and NDK and are a separate build from `linux/`.
   decoder stack. It is called through JNA, the same C API a hand-written JNI shim would use.
 - **taglib.** The desktop shim reads the common `Tag` fields and embedded artwork. Album artist
   and disc numbers are not read yet.
+- **FileKit picker.** Playlist import uses FileKit's native desktop picker, which goes through
+  the XDG Desktop Portal and falls back to AWT when no portal is available. No `zenity` or
+  `kdialog` install is required.
 - **Material 3 Expressive** only ships in the alpha Material 3 line, so
   `linux/build.gradle.kts` pins the alpha artifact that Compose Multiplatform 1.12.2 is built
   against.
