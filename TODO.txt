@@ -1,2 +1,0 @@
-AFTER EACH COMMIT, UPDATE README AS NECESSARY
-Use FileKit to call file picker
