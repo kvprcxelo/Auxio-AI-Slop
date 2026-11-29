@@ -1335,7 +1335,7 @@ private fun MenuScrim(
 }
 
 @Composable
-private fun NewPlaylistDialog(
+internal fun NewPlaylistDialog(
     name: String,
     scheme: ColorScheme,
     onName: (String) -> Unit,

@@ -23,7 +23,8 @@ releases here build. Expect rough edges, and please report them.
   import, delete, add/remove songs, drag-to-reorder, and undo for removals.
 - A sort control for songs and albums by name or release date, and by name for the other lists.
   Dragging songs in a sorted playlist writes the visible order back to the playlist file.
-- Material 3 UI with the expressive wavy seek bar, which flattens while paused.
+- Material 3 UI with a plain, non-animated seek bar that always matches the last polled
+  playback position.
 - Theming from your desktop accent, your wallpaper through **matugen**, or a custom seed colour,
   with system, light, and dark brightness.
 - Metadata settings for artist separators, album date formats, punctuation-aware sorting, and the
