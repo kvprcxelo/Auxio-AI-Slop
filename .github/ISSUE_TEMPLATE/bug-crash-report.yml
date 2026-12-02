@@ -35,7 +35,7 @@ body:
     attributes:
       label: Version
       description: The release tag, AppImage filename, or commit you tested.
-      placeholder: v0.12.5 / auxio-0.12.5-x86_64.AppImage / commit abc1234
+      placeholder: v0.12.6 / auxio-0.12.6-x86_64.AppImage / commit abc1234
     validations:
       required: true
   - type: textarea
