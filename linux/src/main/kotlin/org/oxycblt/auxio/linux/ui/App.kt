@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -638,48 +639,64 @@ fun AuxioApp(
             Surface(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(text = "Auxio", style = MaterialTheme.typography.headlineSmall)
-                            Spacer(modifier = Modifier.width(24.dp))
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                singleLine = true,
-                                label = { Text("Search") },
-                                modifier = Modifier.width(280.dp),
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            Text(
-                                text =
-                                    count(currentLibrary.songs.size, "song") +
-                                        " · " +
-                                        count(currentLibrary.albums.size, "album") +
-                                        " · " +
-                                        count(currentLibrary.artists.size, "artist"),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (!showSettings) {
-                                IconButton(
-                                    onClick = {
-                                        playlistMenu = false
-                                        sortMenu = !sortMenu
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = AuxioIcons.Sort,
-                                        contentDescription = "Sort",
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            // The search field gives up width before the counts do, and the
+                            // counts step aside entirely on a narrow window, so the sort and
+                            // settings buttons are never pushed past the right edge.
+                            val compactTopBar = maxWidth < 600.dp
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(text = "Auxio", style = MaterialTheme.typography.headlineSmall)
+                                Spacer(modifier = Modifier.width(24.dp))
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedTextField(
+                                        value = query,
+                                        onValueChange = { query = it },
+                                        singleLine = true,
+                                        label = { Text("Search") },
+                                        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
                                     )
                                 }
-                            }
-                            IconButton(onClick = { showSettings = !showSettings }) {
-                                Icon(
-                                    imageVector = AuxioIcons.Settings,
-                                    contentDescription = "Settings",
-                                )
+                                if (compactTopBar) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                } else {
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Text(
+                                        text =
+                                            count(currentLibrary.songs.size, "song") +
+                                                " · " +
+                                                count(currentLibrary.albums.size, "album") +
+                                                " · " +
+                                                count(currentLibrary.artists.size, "artist"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 220.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
+                                if (!showSettings) {
+                                    IconButton(
+                                        onClick = {
+                                            playlistMenu = false
+                                            sortMenu = !sortMenu
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = AuxioIcons.Sort,
+                                            contentDescription = "Sort",
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { showSettings = !showSettings }) {
+                                    Icon(
+                                        imageVector = AuxioIcons.Settings,
+                                        contentDescription = "Settings",
+                                    )
+                                }
                             }
                         }
                         // Clicks anywhere in the top bar put an open playlist menu away.
