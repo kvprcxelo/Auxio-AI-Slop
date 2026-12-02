@@ -18,14 +18,9 @@ jobs:
     steps:
     - name: Clone repository
       uses: actions/checkout@v4
-    - name: Install build dependencies
-      # The runner image ships cmake, ninja and file and has current package
-      # lists, so skip apt-get update: refreshing the index is what stalls on
-      # these runners. The step is bounded so a stuck install fails visibly.
-      timeout-minutes: 10
-      run: |
-        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-          -o DPkg::Lock::Timeout=60 libmpv2 file cmake ninja-build
+    # No apt step: the ubuntu-24.04 image already ships cmake, ninja and file,
+    # and libmpv is a runtime dependency only (the build script warns when it is
+    # missing). apt-get update stalled on these runners for 30+ minutes.
     - name: Set up JDK 21
       uses: actions/setup-java@v4
       with:
