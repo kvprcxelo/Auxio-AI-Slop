@@ -19,12 +19,11 @@ jobs:
     - name: Clone repository
       uses: actions/checkout@v4
     - name: Install build dependencies
-      # A stale archive mirror can stall apt-get indefinitely; bound the step so
-      # the job fails with a log instead of sitting in progress for hours.
+      # The runner image ships cmake, ninja and file and has current package
+      # lists, so skip apt-get update: refreshing the index is what stalls on
+      # these runners. The step is bounded so a stuck install fails visibly.
       timeout-minutes: 10
       run: |
-        sudo DEBIAN_FRONTEND=noninteractive apt-get update \
-          -o Acquire::Retries=3 -o Acquire::http::Timeout=30
         sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
           -o DPkg::Lock::Timeout=60 libmpv2 file cmake ninja-build
     - name: Set up JDK 21
