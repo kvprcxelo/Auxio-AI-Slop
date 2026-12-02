@@ -1,7 +1,5 @@
 ## TODO:
 
-- Use FileKit to call file picker
-
 - Add a setting to add locations (keep default XDG home var)
 
 ### Stuff from `freebuff.txt`
