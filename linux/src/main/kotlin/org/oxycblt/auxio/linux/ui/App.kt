@@ -1803,18 +1803,33 @@ private fun SettingsPage(
 
             Spacer(modifier = Modifier.size(16.dp))
             SettingsLabel("Album date format")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = Dates.resolvePattern(dateFormat),
-                    onValueChange = { typed ->
-                        onDateFormat(typed.trim().ifEmpty { Dates.SYSTEM })
-                    },
-                    singleLine = true,
-                    label = { Text("Pattern, for example DD/MM/YYYY") },
-                    modifier = Modifier.width(360.dp),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                TextButton(onClick = { onDateFormat(Dates.SYSTEM) }) { Text("Use system format") }
+            BoxWithConstraints {
+                // Beside a 360dp field the button no longer fits on a narrow window, so it
+                // moves below the field rather than pushing it past the right edge.
+                if (maxWidth < 560.dp) {
+                    Column {
+                        DateFormatField(
+                            dateFormat = dateFormat,
+                            onDateFormat = onDateFormat,
+                            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                        )
+                        TextButton(onClick = { onDateFormat(Dates.SYSTEM) }) {
+                            Text("Use system format")
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DateFormatField(
+                            dateFormat = dateFormat,
+                            onDateFormat = onDateFormat,
+                            modifier = Modifier.width(360.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        TextButton(onClick = { onDateFormat(Dates.SYSTEM) }) {
+                            Text("Use system format")
+                        }
+                    }
+                }
             }
             Spacer(modifier = Modifier.size(8.dp))
             SettingsNote(
@@ -1935,21 +1950,26 @@ private fun SettingsNote(text: String) {
 /** One sRGB channel, named, with its value beside the slider. */
 @Composable
 private fun ChannelSlider(label: String, value: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(56.dp),
-        )
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.roundToInt()) },
-            valueRange = 0f..255f,
-            modifier = Modifier.width(360.dp),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(text = value.toString(), style = MaterialTheme.typography.bodySmall)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // The slider gives up width after the label and the value, so all three fit on a narrow
+        // window without the value being pushed off the page.
+        val sliderWidth = (maxWidth - 56.dp - 12.dp - 40.dp).coerceIn(80.dp, 360.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(56.dp),
+            )
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { onChange(it.roundToInt()) },
+                valueRange = 0f..255f,
+                modifier = Modifier.width(sliderWidth),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(text = value.toString(), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -2233,6 +2253,22 @@ private fun ArtistDetail(
             }
         }
     }
+}
+
+/** The date pattern field, shared by the one-row and narrow stacked settings layouts. */
+@Composable
+private fun DateFormatField(
+    dateFormat: String,
+    onDateFormat: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = Dates.resolvePattern(dateFormat),
+        onValueChange = { typed -> onDateFormat(typed.trim().ifEmpty { Dates.SYSTEM }) },
+        singleLine = true,
+        label = { Text("Pattern, for example DD/MM/YYYY") },
+        modifier = modifier,
+    )
 }
 
 /**
@@ -2691,114 +2727,177 @@ private fun TransportBar(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
     ) {
-        Column(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+        BoxWithConstraints {
+            // Below this width the metadata, the transport buttons and the volume slider cannot
+            // share one row without clipping, so the metadata moves above the buttons and the
+            // volume slider steps aside instead of shrinking into an unusable stub.
+            val compact = maxWidth < 700.dp
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
             ) {
-                // Equal weights either side keep the transport buttons centred in the bar.
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Cover(bitmap = cover, size = 56.dp)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = current?.title ?: "Nothing playing",
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                if (compact) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Cover(bitmap = cover, size = 40.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        TrackInfo(current = current, modifier = Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TransportControls(
+                            paused = paused,
+                            shuffle = shuffle,
+                            loop = loop,
+                            enabled = current != null,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleLoop = onCycleLoop,
+                            onPrevious = onPrevious,
+                            onTogglePause = onTogglePause,
+                            onNext = onNext,
                         )
-                        val subtitle = current?.artist ?: current?.album.orEmpty()
-                        if (subtitle.isNotEmpty()) {
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Equal weights either side keep the transport buttons centred in the bar.
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Cover(bitmap = cover, size = 56.dp)
+                            Spacer(modifier = Modifier.width(14.dp))
+                            TrackInfo(
+                                current = current,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            )
+                        }
+
+                        TransportControls(
+                            paused = paused,
+                            shuffle = shuffle,
+                            loop = loop,
+                            enabled = current != null,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleLoop = onCycleLoop,
+                            onPrevious = onPrevious,
+                            onTogglePause = onTogglePause,
+                            onNext = onNext,
+                        )
+
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "Vol",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Slider(
+                                value = (volume / 100.0).toFloat(),
+                                onValueChange = { onVolume(it.toDouble() * 100.0) },
+                                modifier = Modifier.width(168.dp).padding(start = 8.dp, end = 4.dp),
                             )
                         }
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onToggleShuffle) {
-                        Icon(
-                            imageVector = AuxioIcons.Shuffle,
-                            contentDescription = if (shuffle) "Shuffle on" else "Shuffle off",
-                            tint =
-                                if (shuffle) MaterialTheme.colorScheme.primary
-                                else LocalContentColor.current,
-                        )
-                    }
-                    IconButton(onClick = onPrevious, enabled = current != null) {
-                        Icon(
-                            imageVector = AuxioIcons.SkipPrevious,
-                            contentDescription = "Previous",
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = onTogglePause,
-                        enabled = current != null,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.padding(horizontal = 4.dp).size(52.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (paused) AuxioIcons.PlayArrow else AuxioIcons.Pause,
-                            contentDescription = if (paused) "Play" else "Pause",
-                        )
-                    }
-                    IconButton(onClick = onNext, enabled = current != null) {
-                        Icon(imageVector = AuxioIcons.SkipNext, contentDescription = "Next")
-                    }
-                    IconButton(onClick = onCycleLoop) {
-                        Icon(
-                            imageVector =
-                                if (loop == LoopMode.ONE) AuxioIcons.RepeatOne
-                                else AuxioIcons.Repeat,
-                            contentDescription =
-                                when (loop) {
-                                    LoopMode.OFF -> "Repeat off"
-                                    LoopMode.ALL -> "Repeat all"
-                                    LoopMode.ONE -> "Repeat one"
-                                },
-                            tint =
-                                if (loop != LoopMode.OFF) MaterialTheme.colorScheme.primary
-                                else LocalContentColor.current,
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Vol",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Slider(
-                        value = (volume / 100.0).toFloat(),
-                        onValueChange = { onVolume(it.toDouble() * 100.0) },
-                        modifier = Modifier.width(168.dp).padding(start = 8.dp, end = 4.dp),
-                    )
-                }
+                Spacer(modifier = Modifier.height(6.dp))
+                SeekBar(
+                    progress = progress,
+                    enabled = duration > 0.0,
+                    onSeek = { fraction -> onSeek(fraction.toDouble()) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(6.dp))
-            SeekBar(
-                progress = progress,
-                enabled = duration > 0.0,
-                onSeek = { fraction -> onSeek(fraction.toDouble()) },
-                modifier = Modifier.fillMaxWidth(),
+/** The current track's title and artist, shared by the wide and compact transport layouts. */
+@Composable
+private fun TrackInfo(current: Track?, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = current?.title ?: "Nothing playing",
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val subtitle = current?.artist ?: current?.album.orEmpty()
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The transport buttons, shared by the wide and compact transport layouts. */
+@Composable
+private fun TransportControls(
+    paused: Boolean,
+    shuffle: Boolean,
+    loop: LoopMode,
+    enabled: Boolean,
+    onToggleShuffle: () -> Unit,
+    onCycleLoop: () -> Unit,
+    onPrevious: () -> Unit,
+    onTogglePause: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onToggleShuffle) {
+            Icon(
+                imageVector = AuxioIcons.Shuffle,
+                contentDescription = if (shuffle) "Shuffle on" else "Shuffle off",
+                tint =
+                    if (shuffle) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
+        }
+        IconButton(onClick = onPrevious, enabled = enabled) {
+            Icon(imageVector = AuxioIcons.SkipPrevious, contentDescription = "Previous")
+        }
+        FilledTonalIconButton(
+            onClick = onTogglePause,
+            enabled = enabled,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.padding(horizontal = 4.dp).size(52.dp),
+        ) {
+            Icon(
+                imageVector = if (paused) AuxioIcons.PlayArrow else AuxioIcons.Pause,
+                contentDescription = if (paused) "Play" else "Pause",
+            )
+        }
+        IconButton(onClick = onNext, enabled = enabled) {
+            Icon(imageVector = AuxioIcons.SkipNext, contentDescription = "Next")
+        }
+        IconButton(onClick = onCycleLoop) {
+            Icon(
+                imageVector = if (loop == LoopMode.ONE) AuxioIcons.RepeatOne else AuxioIcons.Repeat,
+                contentDescription =
+                    when (loop) {
+                        LoopMode.OFF -> "Repeat off"
+                        LoopMode.ALL -> "Repeat all"
+                        LoopMode.ONE -> "Repeat one"
+                    },
+                tint =
+                    if (loop != LoopMode.OFF) MaterialTheme.colorScheme.primary
+                    else LocalContentColor.current,
             )
         }
     }
